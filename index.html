@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ryanmoradyan | security researcher</title>
+  <meta name="description" content="Ryan Moradyan — Pentester in progress, Bug Bounty Hunter, Backend Engineer. CTF writeups, security tools, and research notes." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─── TOKENS ─────────────────────────────────────────────── */
+    :root {
+      --bg:          #0a0a0a;
+      --bg2:         #111111;
+      --bg3:         #161616;
+      --border:      #1f1f1f;
+      --border2:     #2a2a2a;
+      --accent:      #9fef00;
+      --accent-glow: rgba(159,239,0,.18);
+      --accent-dim:  rgba(159,239,0,.55);
+      --text:        #c9c9c9;
+      --text-bright: #efefef;
+      --text-muted:  #555;
+      --text-dim:    #3a3a3a;
+      --red:         #ff5555;
+      --blue:        #4d9de0;
+      --yellow:      #f1c40f;
+      --cyan:        #5af;
+      --sidebar-w:   260px;
+      --radius:      4px;
+      --font:        'JetBrains Mono', monospace;
+    }
+    [data-theme="light"] {
+      --bg:          #f8f8f8;
+      --bg2:         #efefef;
+      --bg3:         #e8e8e8;
+      --border:      #ddd;
+      --border2:     #ccc;
+      --text:        #333;
+      --text-bright: #111;
+      --text-muted:  #888;
+      --text-dim:    #bbb;
+      --accent-glow: rgba(100,160,0,.12);
+    }
+    [data-theme="htb"] {
+      --bg:          #0d1117;
+      --bg2:         #111820;
+      --bg3:         #141c26;
+      --border:      #1a2535;
+      --border2:     #1f2d3f;
+      --accent:      #9fef00;
+      --text:        #a8b8c8;
+      --text-bright: #e0eaf4;
+      --text-muted:  #445060;
+    }
+
+    /* ─── RESET ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.7;
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; transition: opacity .15s; }
+    a:hover { opacity: .75; }
+    ::selection { background: var(--accent); color: #000; }
+
+    /* ─── LAYOUT ─────────────────────────────────────────────── */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ─── SIDEBAR ────────────────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 28px 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      gap: 28px;
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-bright);
+      letter-spacing: -.3px;
+    }
+    .brand .prompt { color: var(--accent); margin-right: 4px; }
+    .brand .cursor-brand {
+      display: inline-block;
+      width: 8px; height: 13px;
+      background: var(--accent);
+      vertical-align: middle;
+      margin-left: 2px;
+      animation: blink 1.1s step-end infinite;
+    }
+
+    /* theme toggles */
+    .theme-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .theme-btn {
+      background: none;
+      border: 1px solid var(--border2);
+      color: var(--text-muted);
+      font-family: var(--font);
+      font-size: 11px;
+      padding: 2px 8px;
+      cursor: pointer;
+      border-radius: var(--radius);
+      transition: all .15s;
+    }
+    .theme-btn:hover, .theme-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* nav */
+    nav { display: flex; flex-direction: column; gap: 2px; }
+    nav a {
+      color: var(--text);
+      font-size: 13px;
+      padding: 5px 8px;
+      border-radius: var(--radius);
+      transition: all .15s;
+      border-left: 2px solid transparent;
+    }
+    nav a:hover {
+      color: var(--accent);
+      background: var(--accent-glow);
+      border-left-color: var(--accent);
+    }
+    .nav-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-dim);
+      padding: 10px 8px 4px;
+      font-weight: 500;
+    }
+
+    /* terminal command banner */
+    .cmd-banner {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 11px;
+    }
+    .cmd-banner .user {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .cmd-banner code {
+      color: var(--text);
+      font-family: var(--font);
+      word-break: break-all;
+    }
+
+    /* author card */
+    .author-card {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .avatar-wrap { display: flex; align-items: center; gap: 10px; }
+    .avatar {
+      width: 38px; height: 38px;
+      background: var(--accent-glow);
+      border: 1px solid var(--accent-dim);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .author-info { display: flex; flex-direction: column; }
+    .author-name { color: var(--text-bright); font-weight: 600; font-size: 13px; }
+    .author-handle { color: var(--text-muted); font-size: 11px; }
+    .author-loc { color: var(--text-muted); font-size: 11px; }
+    .author-loc::before { content: "📍 "; }
+
+    .social-links { display: flex; flex-direction: column; gap: 3px; }
+    .social-links a {
+      color: var(--text-muted);
+      font-size: 11px;
+      padding: 2px 0;
+    }
+    .social-links a:hover { color: var(--accent); }
+    .social-links a::before { content: "→ "; color: var(--text-dim); }
+
+    .platform-badges {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 2px;
+      font-size: 10px;
+      padding: 2px 6px;
+      color: var(--text-muted);
+    }
+
+    /* ─── MAIN ───────────────────────────────────────────────── */
+    main {
+      flex: 1;
+      min-width: 0;
+      padding: 36px 40px;
+      max-width: 860px;
+    }
+
+    section { margin-bottom: 56px; }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title .hash { color: var(--accent); }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── TERMINAL HERO ──────────────────────────────────────── */
+    .terminal-hero {
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 48px;
+      box-shadow: 0 4px 40px rgba(0,0,0,.4);
+    }
+    .term-bar {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .term-dots { display: flex; gap: 6px; }
+    .dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+    }
+    .dot-red    { background: #ff5f57; }
+    .dot-yellow { background: #febc2e; }
+    .dot-green  { background: #28c840; }
+    .term-title {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex: 1;
+      text-align: center;
+      letter-spacing: .03em;
+    }
+    .term-body {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 180px;
+    }
+    .term-line {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    .term-line.show {
+      opacity: 1;
+      transform: none;
+      transition: opacity .25s, transform .25s;
+    }
+    .ps { color: var(--accent); white-space: nowrap; font-size: 12.5px; }
+    .ps .user { color: #5af; }
+    .ps .at   { color: var(--text-muted); }
+    .ps .host { color: var(--accent); }
+    .ps .path { color: #5af; }
+    .ps .dollar { color: var(--text-muted); }
+    .cmd { color: var(--text-bright); }
+    .output { color: var(--text); font-size: 12.5px; margin-left: 0; }
+    .output.green { color: var(--accent); }
+    .output.dim   { color: var(--text-muted); }
+    .term-cursor {
+      display: inline-block;
+      width: 7px; height: 14px;
+      background: var(--accent);
+      vertical-align: middle;
+      animation: blink 1.1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    /* ─── WRITEUP CARDS ──────────────────────────────────────── */
+    .writeup-card {
+      border-top: 1px solid var(--border);
+      padding: 22px 0;
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .writeup-card:first-of-type { border-top: none; padding-top: 0; }
+
+    .wc-diff {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 54px;
+      padding-top: 3px;
+    }
+    .diff-pip {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .diff-pip.easy   { background: #28c840; box-shadow: 0 0 6px #28c840; }
+    .diff-pip.medium { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+    .diff-pip.hard   { background: var(--red); box-shadow: 0 0 6px var(--red); }
+    .diff-label {
+      font-size: 9.5px;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .wc-body { flex: 1; }
+    .wc-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+    .wc-meta span { margin-right: 12px; }
+    .wc-meta .os { color: var(--blue); }
+    .wc-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-bright);
+      margin-bottom: 8px;
+      transition: color .15s;
+    }
+    .wc-title:hover { color: var(--accent); }
+    .wc-excerpt {
+      font-size: 12.5px;
+      color: var(--text);
+      margin-bottom: 10px;
+      line-height: 1.65;
+    }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 2px;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      color: var(--text-muted);
+      transition: all .15s;
+    }
+    .tag:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* coming soon card */
+    .coming-soon {
+      border: 1px dashed var(--border2);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 16px;
+    }
+    .coming-soon span { color: var(--accent); }
+
+    /* ─── PROJECT CARDS ──────────────────────────────────────── */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .project-card {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px 20px;
+      transition: border-color .2s, box-shadow .2s;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .project-card:hover {
+      border-color: var(--accent-dim);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+    .pc-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .pc-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-bright);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .pc-name .icon { color: var(--accent); }
+    .pc-link {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border: 1px solid var(--border2);
+      border-radius: var(--radius);
+      white-space: nowrap;
+    }
+    .pc-link:hover { border-color: var(--accent); color: var(--accent); }
+    .pc-desc {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .pc-lang {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .lang-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .lang-python { background: #3572a5; }
+    .lang-bash   { background: #89e051; }
+
+    /* ─── SKILLS ─────────────────────────────────────────────── */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .skill-group {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .sg-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .sg-items { display: flex; flex-direction: column; gap: 4px; }
+    .sg-item {
+      font-size: 12px;
+      color: var(--text);
+    }
+    .sg-item::before { content: "▸ "; color: var(--text-dim); }
+
+    /* ─── ABOUT ──────────────────────────────────────────────── */
+    .about-block {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 24px 28px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: var(--text);
+    }
+    .about-block p { margin-bottom: 12px; }
+    .about-block p:last-child { margin-bottom: 0; }
+    .about-block strong { color: var(--text-bright); }
+    .about-block .hl { color: var(--accent); }
+
+    /* ─── FOOTER ─────────────────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    footer a { color: var(--text-muted); }
+    footer a:hover { color: var(--accent); }
+
+    /* ─── MOBILE ─────────────────────────────────────────────── */
+    .menu-toggle {
+      display: none;
+      background: none;
+      border: 1px solid var(--border2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      padding: 6px 12px;
+      cursor: pointer;
+      border-radius: var(--radius);
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 100;
+    }
+
+    @media (max-width: 780px) {
+      .layout { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        z-index: 90;
+        transform: translateY(-100%);
+        transition: transform .25s ease;
+        max-height: 100vh;
+        overflow-y: auto;
+      }
+      .sidebar.open { transform: translateY(0); }
+      main { padding: 80px 20px 40px; }
+      .menu-toggle { display: block; }
+      .projects-grid { grid-template-columns: 1fr; }
+      .skills-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ─── SCAN LINE OVERLAY ──────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,.03) 2px,
+        rgba(0,0,0,.03) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+    [data-theme="light"] body::before { opacity: .3; }
+
+    /* selection accent */
+    .accent { color: var(--accent); }
+    .muted  { color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+  <button class="menu-toggle" id="menuToggle">☰ menu</button>
+
+  <div class="layout">
+    <!-- ════ SIDEBAR ════ -->
+    <aside class="sidebar" id="sidebar">
+
+      <!-- brand -->
+      <div>
+        <div class="brand">
+          <span class="prompt">#</span> ryanmoradyan<span class="cursor-brand"></span>
+        </div>
+      </div>
+
+      <!-- theme -->
+      <div>
+        <div class="nav-label">theme</div>
+        <div class="theme-row">
+          <button class="theme-btn active" data-t="dark">dark</button>
+          <button class="theme-btn" data-t="light">light</button>
+          <button class="theme-btn" data-t="htb">htb</button>
+        </div>
+      </div>
+
+      <!-- nav -->
+      <nav>
+        <div class="nav-label">navigate</div>
+        <a href="#writeups">htb writeups</a>
+        <a href="#projects">projects</a>
+        <a href="#skills">skills & tools</a>
+        <a href="#about">about</a>
+      </nav>
+
+      <!-- terminal banner -->
+      <div class="cmd-banner">
+        <span class="user">ryanmoradyan@kali:~$</span>
+        <code>python3 hash-hunter.py --identify hash.txt</code>
+      </div>
+
+      <!-- author card -->
+      <div class="author-card">
+        <div class="avatar-wrap">
+          <div class="avatar">RM</div>
+          <div class="author-info">
+            <div class="author-name">Ryan Moradyan</div>
+            <div class="author-handle">ryanmoradyan</div>
+          </div>
+        </div>
+        <div class="author-loc">Istanbul → Amsterdam</div>
+
+        <div class="social-links">
+          <a href="https://github.com/ryanmoradyan" target="_blank" rel="noopener">github.com/ryanmoradyan</a>
+          <a href="https://x.com/ryanmoradyan" target="_blank" rel="noopener">x.com/ryanmoradyan</a>
+          <a href="https://app.hackthebox.com" target="_blank" rel="noopener">HackTheBox</a>
+          <a href="https://hackerone.com" target="_blank" rel="noopener">HackerOne</a>
+        </div>
+
+        <div class="platform-badges">
+          <span class="badge">HTB</span>
+          <span class="badge">THM</span>
+          <span class="badge">H1</span>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ════ MAIN ════ -->
+    <main>
+
+      <!-- ── Terminal Hero ── -->
+      <div class="terminal-hero">
+        <div class="term-bar">
+          <div class="term-dots">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-yellow"></span>
+            <span class="dot dot-green"></span>
+          </div>
+          <span class="term-title">ryanmoradyan@kali: ~</span>
+        </div>
+        <div class="term-body" id="termBody">
+          <!-- lines injected by JS -->
+        </div>
+      </div>
+
+      <!-- ── HTB Writeups ── -->
+      <section id="writeups">
+        <div class="section-title"><span class="hash">#</span> HackTheBox</div>
+
+        <!-- Vaccine -->
+        <div class="writeup-card">
+          <div class="wc-diff">
+            <div class="diff-pip easy"></div>
+            <div class="diff-label">Easy</div>
+          </div>
+          <div class="wc-body">
+            <div class="wc-meta">
+              <span>📅 Mar 2026</span>
+              <span class="os">🐧 Linux</span>
+              <span>Starting Point</span>
+            </div>
+            <a class="wc-title" href="https://github.com/ryanmoradyan/htb-writeups" target="_blank" rel="noopener">
+              HackTheBox – Vaccine
+            </a>
+            <div class="wc-excerpt">
+              Vaccine is a starting-point Linux machine centered on web application enumeration and SQL injection.
+              The attack path covers FTP enumeration, ZIP cracking, PostgreSQL exploitation via sqlmap,
+              and privilege escalation through a vi GTFO­bin misconfiguration in sudoers.
+            </div>
+            <div class="tags">
+              <a class="tag" href="#">ftp</a>
+              <a class="tag" href="#">zip-crack</a>
+              <a class="tag" href="#">sqli</a>
+              <a class="tag" href="#">sqlmap</a>
+              <a class="tag" href="#">postgresql</a>
+              <a class="tag" href="#">rce</a>
+              <a class="tag" href="#">privesc</a>
+              <a class="tag" href="#">vi-gtfobins</a>
+              <a class="tag" href="#">sudo</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Coming soon -->
+        <div class="coming-soon">
+          <span>more writeups incoming</span> — progressing through Starting Point &amp; active machines
+        </div>
+      </section>
+
+      <!-- ── Projects ── -->
+      <section id="projects">
+        <div class="section-title"><span class="hash">#</span> Projects</div>
+        <div class="projects-grid">
+
+          <div class="project-card">
+            <div class="pc-header">
+              <div class="pc-name"><span class="icon">⚙</span> hash-hunter</div>
+              <a class="pc-link" href="https://github.com/ryanmoradyan/hash-hunter" target="_blank" rel="noopener">↗ GitHub</a>
+            </div>
+            <div class="pc-desc">
+              Hash identification and cracking assistant for CTF players and pentesters.
+              Detects hash type from format patterns and wraps common cracking tools
+              into a streamlined CLI workflow.
+            </div>
+            <div class="tags">
+              <span class="tag">python</span>
+              <span class="tag">ctf-tool</span>
+              <span class="tag">hash-cracking</span>
+              <span class="tag">cli</span>
+            </div>
+            <div class="pc-lang">
+              <span class="lang-dot lang-python"></span> Python
+            </div>
+          </div>
+
+          <div class="project-card">
+            <div class="pc-header">
+              <div class="pc-name"><span class="icon">📄</span> htb-writeups</div>
+              <a class="pc-link" href="https://github.com/ryanmoradyan/htb-writeups" target="_blank" rel="noopener">↗ GitHub</a>
+            </div>
+            <div class="pc-desc">
+              Step-by-step Hack The Box machine writeups — attack paths, enumeration notes,
+              exploitation techniques, and privilege escalation analysis.
+            </div>
+            <div class="tags">
+              <span class="tag">htb</span>
+              <span class="tag">writeups</span>
+              <span class="tag">pentesting</span>
+              <span class="tag">ctf</span>
+            </div>
+            <div class="pc-lang">
+              <span class="lang-dot lang-bash"></span> Markdown
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ── Skills ── -->
+      <section id="skills">
+        <div class="section-title"><span class="hash">#</span> Skills &amp; Tools</div>
+        <div class="skills-grid">
+
+          <div class="skill-group">
+            <div class="sg-label">web security</div>
+            <div class="sg-items">
+              <div class="sg-item">OWASP Top 10</div>
+              <div class="sg-item">SQL Injection</div>
+              <div class="sg-item">XSS / CSRF</div>
+              <div class="sg-item">Security Misconfig</div>
+              <div class="sg-item">Burp Suite</div>
+            </div>
+          </div>
+
+          <div class="skill-group">
+            <div class="sg-label">recon &amp; enum</div>
+            <div class="sg-items">
+              <div class="sg-item">nmap</div>
+              <div class="sg-item">gobuster / ffuf</div>
+              <div class="sg-item">whatweb</div>
+              <div class="sg-item">FTP / SSH enum</div>
+              <div class="sg-item">subdomain enum</div>
+            </div>
+          </div>
+
+          <div class="skill-group">
+            <div class="sg-label">exploitation</div>
+            <div class="sg-items">
+              <div class="sg-item">sqlmap</div>
+              <div class="sg-item">Metasploit</div>
+              <div class="sg-item">GTFOBins</div>
+              <div class="sg-item">privesc (Linux)</div>
+              <div class="sg-item">reverse shells</div>
+            </div>
+          </div>
+
+          <div class="skill-group">
+            <div class="sg-label">languages</div>
+            <div class="sg-items">
+              <div class="sg-item">Python</div>
+              <div class="sg-item">Bash / Shell</div>
+              <div class="sg-item">JavaScript</div>
+              <div class="sg-item">PHP (audit)</div>
+              <div class="sg-item">SQL</div>
+            </div>
+          </div>
+
+          <div class="skill-group">
+            <div class="sg-label">infrastructure</div>
+            <div class="sg-items">
+              <div class="sg-item">Linux (admin)</div>
+              <div class="sg-item">AWS</div>
+              <div class="sg-item">Docker</div>
+              <div class="sg-item">Git / GitHub</div>
+              <div class="sg-item">Nginx / Apache</div>
+            </div>
+          </div>
+
+          <div class="skill-group">
+            <div class="sg-label">platforms</div>
+            <div class="sg-items">
+              <div class="sg-item">Hack The Box</div>
+              <div class="sg-item">TryHackMe</div>
+              <div class="sg-item">HackerOne</div>
+              <div class="sg-item">Voorivex (OWASP)</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ── About ── -->
+      <section id="about">
+        <div class="section-title"><span class="hash">#</span> About</div>
+        <div class="about-block">
+          <p>
+            I'm <strong>Ryan Moradyan</strong>, a backend engineer transitioning full-time into
+            <span class="hl">penetration testing</span> and <span class="hl">bug bounty hunting</span>.
+            I hold a Computer Engineering (Software) degree and spent 2.5+ years in a generalist
+            technical role — covering IT ops, cloud infrastructure, SaaS administration, and
+            security-adjacent work across a multi-portfolio startup environment.
+          </p>
+          <p>
+            My security journey is hands-on and deliberate: progressing through
+            <strong>HackTheBox</strong> and <strong>TryHackMe</strong>, building writeups that
+            explain not just the commands but the reasoning, and shipping small tools that
+            scratch real CTF itches. Currently enrolled in an OWASP course at Voorivex Academy.
+          </p>
+          <p>
+            Based in <strong>Istanbul</strong>, relocating to <strong>the Netherlands</strong>
+            to pursue security engineering roles professionally.
+          </p>
+          <p class="muted">
+            CS50 Web Programming (Harvard) · Python Certificates (Maktabkhune) · Voorivex OWASP
+          </p>
+        </div>
+      </section>
+
+      <!-- footer -->
+      <footer>
+        <span>©2026 ryanmoradyan · all rights reserved</span>
+        <span>
+          <a href="https://github.com/ryanmoradyan" target="_blank" rel="noopener">github</a>
+          &nbsp;·&nbsp;
+          <a href="https://x.com/ryanmoradyan" target="_blank" rel="noopener">x</a>
+        </span>
+      </footer>
+
+    </main>
+  </div>
+
+  <script>
+    /* ── THEME TOGGLE ── */
+    const html = document.documentElement;
+    const btns = document.querySelectorAll('.theme-btn');
+    const saved = localStorage.getItem('theme') || 'dark';
+    setTheme(saved);
+
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => setTheme(btn.dataset.t));
+    });
+
+    function setTheme(t) {
+      html.setAttribute('data-theme', t);
+      localStorage.setItem('theme', t);
+      btns.forEach(b => b.classList.toggle('active', b.dataset.t === t));
+    }
+
+    /* ── MOBILE MENU ── */
+    const toggle = document.getElementById('menuToggle');
+    const sidebar = document.getElementById('sidebar');
+    toggle.addEventListener('click', () => {
+      sidebar.classList.toggle('open');
+      toggle.textContent = sidebar.classList.contains('open') ? '✕ close' : '☰ menu';
+    });
+    document.addEventListener('click', (e) => {
+      if (!sidebar.contains(e.target) && e.target !== toggle) {
+        sidebar.classList.remove('open');
+        toggle.textContent = '☰ menu';
+      }
+    });
+
+    /* ── TERMINAL ANIMATION ── */
+    const PS = `<span class="ps"><span class="user">ryan</span><span class="at">@</span><span class="host">kali</span>:<span class="path">~</span><span class="dollar">$</span></span>`;
+
+    const lines = [
+      { type: 'cmd',    text: 'whoami' },
+      { type: 'output', text: 'ryan moradyan — pentester in progress | bug bounty hunter', cls: 'green' },
+      { type: 'cmd',    text: 'cat target.txt' },
+      { type: 'output', text: 'web app security  ·  network recon  ·  privilege escalation', cls: '' },
+      { type: 'cmd',    text: 'ls platforms/' },
+      { type: 'output', text: 'hackthebox/   tryhackme/   hackerone/', cls: 'dim' },
+      { type: 'cmd',    text: 'echo $STATUS' },
+      { type: 'output', text: 'actively pwning machines and writing it all up →', cls: '' },
+      { type: 'cursor', text: '' },
+    ];
+
+    const body = document.getElementById('termBody');
+    let i = 0;
+
+    function nextLine() {
+      if (i >= lines.length) return;
+      const l = lines[i++];
+      const div = document.createElement('div');
+      div.className = 'term-line';
+
+      if (l.type === 'cmd') {
+        div.innerHTML = `${PS} <span class="cmd">${l.text}</span>`;
+      } else if (l.type === 'output') {
+        div.innerHTML = `<span class="output ${l.cls||''}">${l.text}</span>`;
+      } else {
+        div.innerHTML = `${PS} <span class="term-cursor"></span>`;
+      }
+
+      body.appendChild(div);
+      // trigger reflow then animate in
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => div.classList.add('show'));
+      });
+
+      const delay = l.type === 'cmd' ? 320 : 180;
+      setTimeout(nextLine, delay);
+    }
+
+    // start after short initial delay
+    setTimeout(nextLine, 400);
+  </script>
+
+</body>
+</html>
